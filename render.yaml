@@ -23,8 +23,12 @@ services:
         sync: false
       - key: CLOUDFLARE_TURN_API_TOKEN
         sync: false
-      # Optional: self-hosted coturn (see ~/fd9-turn). Set in the dashboard, never here.
+      # Active TURN relay: Metered Open Relay, free no-card plan (500 MB/month;
+      # the relay pauses until next month if exceeded, never bills). URLs are
+      # public; the username/credential are set in the Render dashboard only.
       - key: TURN_URLS
+        value: turn:global.relay.metered.ca:80,turn:global.relay.metered.ca:80?transport=tcp,turn:global.relay.metered.ca:443,turns:global.relay.metered.ca:443?transport=tcp
+      - key: TURN_STATIC_USERNAME
         sync: false
-      - key: TURN_SECRET
+      - key: TURN_STATIC_CREDENTIAL
         sync: false
