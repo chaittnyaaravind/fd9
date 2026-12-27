@@ -28,7 +28,10 @@ export class SignalingClient {
       }
       const result = serverMessageSchema.safeParse(parsed);
       if (!result.success) return;
-      for (const handler of this.messageHandlers) handler(result.data);
+      // Snapshot: a handler registered DURING this delivery (e.g. a peer lane
+      // wired up in response to this very offer) must not also receive it,
+      // or the same offer gets answered twice.
+      for (const handler of [...this.messageHandlers]) handler(result.data);
     });
   }
 

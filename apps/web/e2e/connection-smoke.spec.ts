@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
  * backpressure, chunking). It reimplements only the bare signaling+ICE+
  * DataChannel handshake as plain browser APIs inside page.evaluate(), wired
  * directly against the REAL DEPLOYED signaling server
- * (wss://fd9-signaling-production.up.railway.app) — not localhost — so it
+ * (wss://fd9-signaling.onrender.com) — not localhost — so it
  * exercises the actual production signaling + TURN-credential-minting path
  * a real device pairing goes through.
  *
@@ -27,7 +27,7 @@ import { expect, test, type Page } from "@playwright/test";
  * TURN-in-use, DataChannel readyState, ICE candidate errors) is logged.
  */
 
-const SIGNALING_URL = process.env.FD9_SMOKE_SIGNALING_URL ?? "wss://fd9-signaling-production.up.railway.app";
+const SIGNALING_URL = process.env.FD9_SMOKE_SIGNALING_URL ?? "wss://fd9-signaling.onrender.com";
 const WEB_URL = process.env.FD9_SMOKE_WEB_URL ?? "https://fd9-web.vercel.app";
 
 interface SmokeResult {
@@ -145,6 +145,10 @@ async function runSmokeInBrowser(opts: {
       const code = created.code as string;
       line(`room created, code=${code}`);
       (window as unknown as { __smokeReportRoomCode?: (c: string) => void }).__smokeReportRoomCode?.(code);
+      // Like the app's sender: offer only once the other side is in the room,
+      // or the server has no one to relay it to and drops it.
+      await waitForType("peer-joined", opts.timeoutMs);
+      line("peer joined");
     } else {
       send({ type: "join-room", code: opts.roomCode });
       await waitForType("joined");

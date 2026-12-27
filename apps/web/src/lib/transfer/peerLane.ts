@@ -127,13 +127,11 @@ export async function openOffererPeerLaneWithRetry(
  * PeerConnections must not require manual signaling). Returns an unsubscribe
  * function.
  *
- * Deliberately handles the CAPTURED offer message directly (setRemoteDescription/
- * createAnswer/setLocalDescription inline) rather than re-dispatching it
- * through wireSignalingForPeerConnection's generic offer handler — that
- * generic handler is still wired up (for ICE candidates and any future
- * messages on this connectionId), but it's registered too late to see THIS
- * specific already-delivered message, so handling it inline avoids a race
- * rather than relying on re-delivery that will never happen.
+ * The captured offer is passed to wireSignalingForPeerConnection, which
+ * answers it through the same handler as every later message on this
+ * connectionId. Answering it here as well (as an earlier version did) made
+ * each lane answer twice: one copy threw "Called in wrong state: stable",
+ * and had the order flipped, the lane would have been closed.
  */
 export function listenForAnswererPeerLanes(
   signaling: SignalingClient,
@@ -151,12 +149,9 @@ export function listenForAnswererPeerLanes(
     const pc = new RTCPeerConnection({ iceServers, iceTransportPolicy });
     void (async () => {
       const dataRaw = pc.createDataChannel("bulk", { negotiated: true, id: 1, ordered: true });
-      wireSignalingForPeerConnection(signaling, pc, connectionId);
-
-      await pc.setRemoteDescription({ type: "offer", sdp: msg.payload.sdp });
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      signaling.send({ type: "relay-sdp", payload: { type: "answer", sdp: answer.sdp ?? "", connectionId } });
+      // Hand the offer that created this lane to the shared signaling path, so
+      // it is answered exactly once and its ICE candidates are flushed.
+      wireSignalingForPeerConnection(signaling, pc, connectionId, msg);
 
       await waitForOpen(dataRaw, `peer lane ${connectionId} (answerer)`);
       onNewLane(connectionId, finalizeLaneHandle(pc, dataRaw));

@@ -45,7 +45,12 @@ function describe(phase: ConnectionPhase, linkQuality: LinkQuality, connectionSt
 }
 
 export function ConnectionBanner({ phase, linkQuality, wakeLockActive, errorMessage, connectionStage }: Props) {
-  const { label, cls } = describe(phase, linkQuality, connectionStage);
+  let { label, cls } = describe(phase, linkQuality, connectionStage);
+  // The browser's own quota error says nothing about the connection, so say what actually happened.
+  if (phase === "failed" && errorMessage && /quota/i.test(errorMessage)) {
+    label = "Not enough storage";
+    errorMessage = "this browser ran out of space for the file. Free up disk space, or use a normal (not private) window, and try again.";
+  }
   return (
     <div className={`banner ${cls}`} role="status" aria-live="polite">
       <span className="dot" aria-hidden="true" />

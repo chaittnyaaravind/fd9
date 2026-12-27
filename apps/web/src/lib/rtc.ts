@@ -1,4 +1,4 @@
-import { CHUNK_FRAME, DEFAULT_CHUNK_SIZE, MAX_CHUNK_SIZE, MIN_CHUNK_SIZE, type TurnServer } from "@fd9/protocol";
+import { CHUNK_FRAME, DEFAULT_CHUNK_SIZE, MAX_CHUNK_SIZE, MIN_CHUNK_SIZE, type ServerMessage, type TurnServer } from "@fd9/protocol";
 import type { SignalingClient } from "./signalingClient.js";
 import type { ControlChannel, DataChannel, TransportLaneStats } from "./transfer/channels.js";
 
@@ -31,7 +31,7 @@ export function negotiatedMaxChunkSize(pc: RTCPeerConnection): number {
  * (see transfer/peerLane.ts), so any number of simultaneous negotiations
  * can share this one signaling WebSocket without cross-talk.
  */
-function bindPeerSignaling(client: SignalingClient, peerConn: RTCPeerConnection, connectionId?: string): () => void {
+function bindPeerSignaling(client: SignalingClient, peerConn: RTCPeerConnection, connectionId?: string, initialMessage?: ServerMessage): () => void {
   const pendingCandidates: RTCIceCandidateInit[] = [];
   // Reflect the connection's ACTUAL current state — a reconnect re-attaches
   // this to a peerConn that may already have a remote description set, and
@@ -50,7 +50,7 @@ function bindPeerSignaling(client: SignalingClient, peerConn: RTCPeerConnection,
     }
   }
 
-  return client.onMessage((msg) => {
+  function handle(msg: ServerMessage): void {
     if (msg.type === "relay-sdp") {
       if (msg.payload.connectionId !== connectionId) return;
       if (msg.payload.type === "offer") {
@@ -59,6 +59,8 @@ function bindPeerSignaling(client: SignalingClient, peerConn: RTCPeerConnection,
           const answer = await peerConn.createAnswer();
           await peerConn.setLocalDescription(answer);
           client.send({ type: "relay-sdp", payload: { type: "answer", sdp: answer.sdp ?? "", connectionId } });
+        }).catch(() => {
+          /* negotiation failed; the caller's open timeout reports it and closes the connection */
         });
       } else {
         void peerConn.setRemoteDescription({ type: "answer", sdp: msg.payload.sdp }).then(flushPendingCandidates);
@@ -78,7 +80,11 @@ function bindPeerSignaling(client: SignalingClient, peerConn: RTCPeerConnection,
         pendingCandidates.push(candidate);
       }
     }
-  });
+  }
+
+  const unsubscribe = client.onMessage(handle);
+  if (initialMessage) handle(initialMessage);
+  return unsubscribe;
 }
 
 /**
@@ -97,7 +103,13 @@ function bindPeerSignaling(client: SignalingClient, peerConn: RTCPeerConnection,
  * call it once a connection is done with, or the next run's offer/answer
  * gets delivered to every prior run's now-closed RTCPeerConnection too.
  */
-export function wireSignalingForPeerConnection(client: SignalingClient, peerConn: RTCPeerConnection, connectionId?: string): () => void {
+export function wireSignalingForPeerConnection(
+  client: SignalingClient,
+  peerConn: RTCPeerConnection,
+  connectionId?: string,
+  /** The already-delivered message that created this connection (an answerer's offer), handled through the same path as every later one. */
+  initialMessage?: ServerMessage
+): () => void {
   peerConn.onicecandidate = (event) => {
     if (event.candidate) {
       client.send({
@@ -111,7 +123,7 @@ export function wireSignalingForPeerConnection(client: SignalingClient, peerConn
       });
     }
   };
-  return bindPeerSignaling(client, peerConn, connectionId);
+  return bindPeerSignaling(client, peerConn, connectionId, initialMessage);
 }
 
 class RTCControlChannelAdapter implements ControlChannel {

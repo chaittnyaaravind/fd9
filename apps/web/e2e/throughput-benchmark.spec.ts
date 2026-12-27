@@ -1,4 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { chromium, expect, test } from "@playwright/test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 /**
  * Phase 5 of the throughput audit, real-browser half: drives the EXACT
@@ -46,9 +49,40 @@ for (const sizeMiB of SIZES_MIB) {
     const sizeBytes = sizeMiB * 1024 * 1024;
 
     const senderCtx = await browser.newContext();
-    const receiverCtx = await browser.newContext();
+    // Fresh Playwright contexts are incognito-like, and Chromium caps their
+    // storage quota (a 1 GiB OPFS write fails there). FD9_BENCH_PERSISTENT=1
+    // gives the receiver a real on-disk profile, i.e. a normal visitor's quota.
+    const profileDir = process.env.FD9_BENCH_PERSISTENT ? mkdtempSync(path.join(tmpdir(), "fd9-bench-")) : null;
+    const receiverCtx = profileDir
+      ? await chromium.launchPersistentContext(profileDir, { baseURL: test.info().project.use.baseURL, reducedMotion: "reduce" })
+      : await browser.newContext();
     const sender = await senderCtx.newPage();
     const receiver = await receiverCtx.newPage();
+    if (process.env.FD9_BENCH_DEBUG) {
+      // Counts how many RTCPeerConnections are connected at once (primary + independent lanes).
+      await receiver.addInitScript(() => {
+        const w = window as unknown as { __benchMaxConnected: number };
+        w.__benchMaxConnected = 0;
+        let connected = 0;
+        const Orig = window.RTCPeerConnection;
+        window.RTCPeerConnection = class extends Orig {
+          constructor(...args: ConstructorParameters<typeof RTCPeerConnection>) {
+            super(...args);
+            let counted = false;
+            this.addEventListener("connectionstatechange", () => {
+              if (this.connectionState === "connected" && !counted) { counted = true; connected++; w.__benchMaxConnected = Math.max(w.__benchMaxConnected, connected); }
+              else if (counted && (this.connectionState === "closed" || this.connectionState === "failed")) { counted = false; connected--; }
+            });
+          }
+        } as typeof RTCPeerConnection;
+      });
+      for (const [who, p] of [["sender", sender], ["receiver", receiver]] as const) {
+        p.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") console.log(`[${who}] ${m.type()}: ${m.text().slice(0, 300)}`); });
+        p.on("pageerror", (e) => console.log(`[${who}] pageerror: ${e.message}`));
+        p.on("crash", () => console.log(`[${who}] CRASHED`));
+        p.on("close", () => console.log(`[${who}] closed`));
+      }
+    }
 
     let errorLocation = "";
     let peakInFlightBytes = 0;
@@ -76,6 +110,8 @@ for (const sizeMiB of SIZES_MIB) {
     try {
       await sender.goto(WEB_URL);
       await sender.getByRole("button", { name: /^send files pick/i }).click();
+      // The Send route (and the store it owns) is a lazy chunk.
+      await sender.waitForFunction(() => Boolean((window as unknown as { __fd9Store?: unknown }).__fd9Store));
       await sender.evaluate((bytes) => {
         const store = (window as unknown as { __fd9Store: { getState(): { startSendingBenchmark(n: number): Promise<void> } } }).__fd9Store;
         void store.getState().startSendingBenchmark(bytes);
@@ -88,14 +124,24 @@ for (const sizeMiB of SIZES_MIB) {
       await receiver.getByLabel("Room code").fill(code);
       await receiver.getByRole("button", { name: /join session/i }).click();
       await expect(receiver.getByText("Incoming files")).toBeVisible({ timeout: 10_000 });
-      await receiver.getByRole("button", { name: /^accept$/i }).click();
+      if (process.env.FD9_BENCH_DISCARD) {
+        // Network + pipeline only: chunks are decoded and hashed but never written to storage.
+        await receiver.evaluate(() => (window as unknown as { __fd9Store: { getState(): { acceptIncomingBenchmarkDiscard(): void } } }).__fd9Store.getState().acceptIncomingBenchmarkDiscard());
+      } else {
+        await receiver.getByRole("button", { name: /^accept( anyway)?$/i }).click();
+      }
 
       const failedLocator = receiver.locator(".error-text, .banner.is-failed");
       const outcome = await Promise.race([
         receiver.getByText("Files received").waitFor({ timeout: 580_000 }).then(() => "received" as const),
-        failedLocator.waitFor({ timeout: 580_000 }).then(() => "failed" as const)
-      ]).catch(() => "timeout" as const);
+        failedLocator.first().waitFor({ timeout: 580_000 }).then(() => "failed" as const)
+      ]).catch((e) => { if (process.env.FD9_BENCH_DEBUG) console.log("race rejected:", String(e).slice(0, 300)); return "timeout" as const; });
 
+      if (process.env.FD9_BENCH_DEBUG) {
+        // Independent peer lanes the receiver accepted (each is its own RTCPeerConnection).
+        const lanes = await receiver.evaluate(() => (window as unknown as { __benchMaxConnected?: number }).__benchMaxConnected ?? -1);
+        console.log(`receiver peak connected RTCPeerConnections: ${lanes}`);
+      }
       if (outcome === "received") {
         await expect(sender.getByText("Files sent")).toBeVisible({ timeout: 20_000 });
         result = "PASS";
@@ -121,6 +167,7 @@ for (const sizeMiB of SIZES_MIB) {
       });
       await senderCtx.close();
       await receiverCtx.close();
+      if (profileDir) rmSync(profileDir, { recursive: true, force: true });
     }
 
     expect(result, errorLocation).toBe("PASS");

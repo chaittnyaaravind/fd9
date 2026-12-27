@@ -1,0 +1,26 @@
+# Keeps the free Render signaling server awake so the first visitor never waits
+# ~50 s for a cold start. Render free = 750 instance-hours/month per workspace;
+# one service running all month is at most 744 h, so this stays at $0.
+# (GitHub pauses scheduled workflows after 60 days without repo activity.)
+name: Keep signaling warm
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /healthz
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 60 https://fd9-signaling.onrender.com/healthz; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::signaling server did not answer /healthz"
+          exit 1
