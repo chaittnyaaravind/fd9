@@ -1,14 +1,26 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { HomePage } from "./pages/Home.js";
-import { SendPage } from "./pages/Send.js";
-import { ReceivePage } from "./pages/Receive.js";
-import { HowItWorksPage } from "./pages/HowItWorks.js";
-import { CreatorPage } from "./pages/Creator.js";
 import { Nav, type RoutePath } from "./components/Nav.js";
 import { Footer } from "./components/Footer.js";
-import { useSessionStore, warmUpSignaling } from "./state/session.js";
+import { warmUpSignaling } from "./lib/signaling.js";
 import { useSmoothScroll } from "./lib/useSmoothScroll.js";
+
+// Only the homepage ships in the entry bundle. The transfer pages pull in
+// WebRTC, hashing and QR code; they load on demand and are prefetched when
+// the browser is idle, so navigating still feels instant.
+const loadSend = () => import("./pages/Send.js");
+const loadReceive = () => import("./pages/Receive.js");
+const loadHowItWorks = () => import("./pages/HowItWorks.js");
+const loadCreator = () => import("./pages/Creator.js");
+const SendPage = lazy(() => loadSend().then((m) => ({ default: m.SendPage })));
+const ReceivePage = lazy(() => loadReceive().then((m) => ({ default: m.ReceivePage })));
+const HowItWorksPage = lazy(() => loadHowItWorks().then((m) => ({ default: m.HowItWorksPage })));
+const CreatorPage = lazy(() => loadCreator().then((m) => ({ default: m.CreatorPage })));
+
+function prefetchRoutes() {
+  for (const load of [loadSend, loadReceive, loadHowItWorks, loadCreator]) void load().catch(() => {});
+}
 
 const VIEW_DEPTH: Record<RoutePath, number> = {
   "/": 0,
@@ -35,7 +47,6 @@ export function App() {
   const [direction, setDirection] = useState(1);
   const [joinRoomId, setJoinRoomId] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const reset = useSessionStore((s) => s.reset);
   useSmoothScroll();
   const reduceMotion = useReducedMotion();
   const pathRef = useRef(path);
@@ -57,6 +68,8 @@ export function App() {
   // scheme) since it carries a per-session value, not a page identity.
   useEffect(() => {
     warmUpSignaling();
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
+    idle(prefetchRoutes);
     const params = new URLSearchParams(window.location.search);
     const room = params.get("room");
     if (room) {
@@ -84,7 +97,8 @@ export function App() {
   }, []);
 
   function goHome() {
-    reset();
+    // Only reachable from /send or /receive, which already loaded the store.
+    void import("./state/session.js").then((m) => m.useSessionStore.getState().reset());
     setJoinRoomId(null);
     navigate("/");
   }
@@ -103,6 +117,7 @@ export function App() {
             exit={reduceMotion ? { opacity: 0 } : "exit"}
             transition={{ duration: reduceMotion ? 0.15 : 0.38, ease: [0.35, 0, 0, 1] }}
           >
+            <Suspense fallback={<div className="route-loading" aria-busy="true" />}>
             {path === "/" ? (
               <HomePage onSend={() => navigate("/send")} onReceive={() => navigate("/receive")} />
             ) : path === "/send" ? (
@@ -114,6 +129,7 @@ export function App() {
             ) : (
               <CreatorPage />
             )}
+            </Suspense>
           </motion.div>
         </AnimatePresence>
       </main>

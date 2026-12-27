@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { GITHUB_URL, LINKEDIN_URL, CREATOR_NAME } from "../lib/creatorLinks.js";
-import { signalingHealth } from "../state/session.js";
+import { signalingHealth } from "../lib/signaling.js";
 import type { RoutePath } from "./Nav.js";
 
 interface Props {

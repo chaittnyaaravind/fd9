@@ -36,9 +36,9 @@
   --creator-ice-wash: rgb(125 211 252 / 12%);
 
   /* Geist does 80% of the work; Instrument Serif has one job (the register switch); Geist Mono is metadata. */
-  --font-ui: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-ui: "Geist Variable", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
-  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
   --radius-xs: 8px;
   --radius-sm: 12px;

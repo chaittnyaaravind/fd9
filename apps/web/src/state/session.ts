@@ -13,6 +13,8 @@ import {
   type LinkQuality
 } from "../lib/rtc.js";
 import { SignalingClient, type SignalingState } from "../lib/signalingClient.js";
+import { resolveSignalingUrl } from "../lib/signaling.js";
+export { signalingHealth, warmUpSignaling } from "../lib/signaling.js";
 import { SyntheticChunkSource } from "../lib/transfer/benchmarkSource.js";
 import { createDiscardSink, type FileSink } from "../lib/transfer/sinks.js";
 import { listenForAnswererPeerLanes, openOffererPeerLaneWithRetry, type PeerLaneHandle } from "../lib/transfer/peerLane.js";
@@ -84,12 +86,6 @@ interface Fd9State {
   reset: () => void;
 }
 
-function resolveSignalingUrl(): string {
-  const configured = import.meta.env.VITE_SIGNALING_URL as string | undefined;
-  if (configured) return configured;
-  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  return `${protocol}//${window.location.hostname}:8787`;
-}
 
 /**
  * Decisive TURN test switch (spec section 5): `?forceRelay=1` in the URL
@@ -146,26 +142,6 @@ function waitWithTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  */
 const SIGNALING_CONNECT_TIMEOUT_MS = 60000;
 
-let signalingHealthPromise: Promise<boolean> | null = null;
-
-/**
- * One GET of the signaling server's /healthz per page load, shared by every caller: it wakes a host that
- * sleeps when idle (Render free tier) before the user picks a file, and its result drives the footer's
- * status dot. Resolves false on any failure; the real connection attempt reports its own errors.
- */
-export function signalingHealth(): Promise<boolean> {
-  if (!signalingHealthPromise) {
-    const url = resolveSignalingUrl().replace(/^ws/, "http").replace(/\/?$/, "/healthz");
-    signalingHealthPromise = fetch(url, { cache: "no-store" })
-      .then((res) => res.ok)
-      .catch(() => false);
-  }
-  return signalingHealthPromise;
-}
-
-export function warmUpSignaling(): void {
-  void signalingHealth();
-}
 
 class SignalingUnavailableError extends Error {
   constructor() {
