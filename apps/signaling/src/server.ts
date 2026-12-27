@@ -316,4 +316,13 @@ setInterval(() => {
 
 server.listen(env.port, () => {
   log.info("server.listening", { port: env.port, nodeEnv: env.nodeEnv });
+  // Which TURN setup is active. Presence flags only, never the values.
+  log.info("turn.config", {
+    turnUrls: env.turnUrls.length,
+    hasSecret: Boolean(env.turnSecret),
+    hasStaticUsername: Boolean(env.turnStaticUsername),
+    hasStaticCredential: Boolean(env.turnStaticCredential),
+    fallbackUrls: env.fallbackTurnUrls.length,
+    cloudflare: Boolean(env.cloudflareTurnKeyId && env.cloudflareTurnApiToken)
+  });
 });
