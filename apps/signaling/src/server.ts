@@ -14,7 +14,7 @@ import { generatePeerId } from "./ids.js";
 import { log } from "./logger.js";
 import { RateLimiter } from "./rateLimit.js";
 import { RoomStore, type RoomPeer } from "./rooms.js";
-import { buildIceServers } from "./turn.js";
+import { iceServersFor } from "./turn.js";
 
 const roomStore = new RoomStore();
 const joinLimiter = new RateLimiter(JOIN_ATTEMPTS_PER_WINDOW, JOIN_WINDOW_MS);
@@ -141,8 +141,9 @@ function handleMessage(ws: WebSocket, state: ConnectionState, raw: string): void
     }
 
     case "request-turn-credentials": {
-      const { servers, ttlSeconds } = buildIceServers(state.peerId);
-      send(ws, { type: "turn-credentials", servers, ttlSeconds });
+      void iceServersFor(state.peerId).then(({ servers, ttlSeconds }) => {
+        send(ws, { type: "turn-credentials", servers, ttlSeconds });
+      });
       return;
     }
 
@@ -180,7 +181,7 @@ function handleMessage(ws: WebSocket, state: ConnectionState, raw: string): void
  * smoke tests. A fresh anonymous peerId is fine here: this endpoint isn't
  * tied to any room/pairing, so there's no real session identity to reuse.
  */
-function handleTurnCredentialsRequest(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse): void {
+async function handleTurnCredentialsRequest(req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse): Promise<void> {
   const origin = req.headers.origin;
   const allowOrigin = env.allowedOrigins.length === 0 ? "*" : originAllowed(origin) ? (origin as string) : "";
 
@@ -206,7 +207,7 @@ function handleTurnCredentialsRequest(req: import("node:http").IncomingMessage, 
     return;
   }
 
-  const { servers, ttlSeconds } = buildIceServers(generatePeerId());
+  const { servers, ttlSeconds } = await iceServersFor(generatePeerId());
   res.writeHead(200, {
     "content-type": "application/json",
     "cache-control": "no-store",
@@ -223,7 +224,7 @@ const server = createServer((req, res) => {
     return;
   }
   if (req.url === "/api/turn/credentials") {
-    handleTurnCredentialsRequest(req, res);
+    void handleTurnCredentialsRequest(req, res);
     return;
   }
   res.writeHead(404);

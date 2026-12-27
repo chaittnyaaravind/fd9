@@ -16,7 +16,14 @@ services:
         value: "20"
       - key: ALLOWED_ORIGINS
         value: https://www.fd9.tech,https://fd9.tech,https://fd9-web.vercel.app
-      # Optional: self-hosted coturn on Fly (see ~/fd9-turn). Set in the dashboard, never here.
+      # TURN relay for networks that block direct P2P. Cloudflare Realtime TURN
+      # (free tier: 1,000 GB relayed). Values from Cloudflare > Realtime > TURN.
+      # Set in the Render dashboard, never here.
+      - key: CLOUDFLARE_TURN_KEY_ID
+        sync: false
+      - key: CLOUDFLARE_TURN_API_TOKEN
+        sync: false
+      # Optional: self-hosted coturn (see ~/fd9-turn). Set in the dashboard, never here.
       - key: TURN_URLS
         sync: false
       - key: TURN_SECRET

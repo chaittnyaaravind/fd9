@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { env } from "../src/env.js";
-import { buildIceServers } from "../src/turn.js";
+import { buildIceServers, cloudflareTurnServers, resetCloudflareTurnCache } from "../src/turn.js";
 
 const original = {
   turnUrls: env.turnUrls,
@@ -73,5 +73,45 @@ describe("buildIceServers", () => {
     const fallback = servers.find((s) => JSON.stringify(s.urls).includes("fallback.example.com"));
     expect(fallback).toBeDefined();
     expect(ttlSeconds).toBeGreaterThan(0);
+  });
+});
+
+describe("cloudflareTurnServers", () => {
+  afterEach(() => {
+    env.cloudflareTurnKeyId = undefined;
+    env.cloudflareTurnApiToken = undefined;
+    resetCloudflareTurnCache();
+  });
+
+  const reply = (status: number, body: unknown) =>
+    (async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
+
+  it("returns nothing (and never calls out) when not configured", async () => {
+    let called = false;
+    const servers = await cloudflareTurnServers((async () => { called = true; return new Response("{}"); }) as unknown as typeof fetch);
+    expect(servers).toEqual([]);
+    expect(called).toBe(false);
+  });
+
+  it("keeps only the credentialed TURN entries and reuses them", async () => {
+    env.cloudflareTurnKeyId = "key";
+    env.cloudflareTurnApiToken = "tok";
+    let calls = 0;
+    const f = (async (url: string, init: RequestInit) => {
+      calls++;
+      expect(url).toContain("/v1/turn/keys/key/credentials/generate-ice-servers");
+      expect((init.headers as Record<string, string>).authorization).toBe("Bearer tok");
+      return new Response(JSON.stringify({ iceServers: [{ urls: ["stun:stun.cloudflare.com:3478"] }, { urls: ["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp"], username: "u", credential: "c" }] }), { status: 201 });
+    }) as unknown as typeof fetch;
+    const first = await cloudflareTurnServers(f, 1000);
+    expect(first).toEqual([{ urls: ["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp"], username: "u", credential: "c" }]);
+    await cloudflareTurnServers(f, 2000);
+    expect(calls).toBe(1);
+  });
+
+  it("degrades to no TURN when Cloudflare errors", async () => {
+    env.cloudflareTurnKeyId = "key";
+    env.cloudflareTurnApiToken = "bad";
+    expect(await cloudflareTurnServers(reply(401, { error: "unauthorized" }))).toEqual([]);
   });
 });

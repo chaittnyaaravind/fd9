@@ -53,3 +53,57 @@ export function buildIceServers(peerId: string): { servers: TurnServer[]; ttlSec
 
   return { servers, ttlSeconds };
 }
+
+/** Cloudflare credentials live 24 h; reuse one set for 12 h so each visitor doesn't cost an API call. */
+const CLOUDFLARE_TTL_SECONDS = 86400;
+const CLOUDFLARE_REUSE_MS = 12 * 3600 * 1000;
+let cloudflareCache: { servers: TurnServer[]; expiresAt: number } | null = null;
+let cloudflareInFlight: Promise<TurnServer[]> | null = null;
+
+/** Fetches (or reuses) Cloudflare TURN servers. Returns [] when not configured or Cloudflare is unreachable, so signaling never fails because of TURN. */
+export async function cloudflareTurnServers(fetchImpl: typeof fetch = fetch, now = Date.now()): Promise<TurnServer[]> {
+  if (!env.cloudflareTurnKeyId || !env.cloudflareTurnApiToken) return [];
+  if (cloudflareCache && cloudflareCache.expiresAt > now) return cloudflareCache.servers;
+  if (cloudflareInFlight) return cloudflareInFlight;
+
+  cloudflareInFlight = (async () => {
+    try {
+      const res = await fetchImpl(
+        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.cloudflareTurnKeyId!)}/credentials/generate-ice-servers`,
+        {
+          method: "POST",
+          headers: { authorization: `Bearer ${env.cloudflareTurnApiToken}`, "content-type": "application/json" },
+          body: JSON.stringify({ ttl: CLOUDFLARE_TTL_SECONDS }),
+          signal: AbortSignal.timeout(5000)
+        }
+      );
+      if (!res.ok) throw new Error(`Cloudflare TURN returned ${res.status}`);
+      const body = (await res.json()) as { iceServers?: Array<{ urls: string | string[]; username?: string; credential?: string }> };
+      const servers: TurnServer[] = (body.iceServers ?? [])
+        .filter((s) => s.username && s.credential)
+        .map((s) => ({ urls: Array.isArray(s.urls) ? s.urls : [s.urls], username: s.username, credential: s.credential }))
+        .filter((s) => s.urls.length > 0);
+      cloudflareCache = { servers, expiresAt: now + CLOUDFLARE_REUSE_MS };
+      return servers;
+    } catch {
+      return cloudflareCache?.servers ?? [];
+    } finally {
+      cloudflareInFlight = null;
+    }
+  })();
+  return cloudflareInFlight;
+}
+
+/** Test hook. */
+export function resetCloudflareTurnCache(): void {
+  cloudflareCache = null;
+  cloudflareInFlight = null;
+}
+
+/** buildIceServers plus Cloudflare TURN (when configured) — what the server actually hands to browsers. */
+export async function iceServersFor(peerId: string): Promise<{ servers: TurnServer[]; ttlSeconds: number }> {
+  const base = buildIceServers(peerId);
+  const cloudflare = await cloudflareTurnServers();
+  if (cloudflare.length === 0) return base;
+  return { servers: [...base.servers, ...cloudflare], ttlSeconds: Math.max(base.ttlSeconds, 3600) };
+}

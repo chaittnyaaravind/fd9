@@ -61,5 +61,12 @@ export const env = {
    */
   fallbackTurnUrls: csv(process.env.FALLBACK_TURN_URLS),
   fallbackTurnStaticUsername: process.env.FALLBACK_TURN_STATIC_USERNAME,
-  fallbackTurnStaticCredential: process.env.FALLBACK_TURN_STATIC_CREDENTIAL
+  fallbackTurnStaticCredential: process.env.FALLBACK_TURN_STATIC_CREDENTIAL,
+  /**
+   * Cloudflare Realtime TURN (free tier: 1,000 GB relayed before any charge).
+   * Both values come from Cloudflare dashboard > Realtime > TURN > Create key.
+   * Set in the Render dashboard, never in the repo.
+   */
+  cloudflareTurnKeyId: process.env.CLOUDFLARE_TURN_KEY_ID,
+  cloudflareTurnApiToken: process.env.CLOUDFLARE_TURN_API_TOKEN
 };
