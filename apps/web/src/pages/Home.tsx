@@ -1,3 +1,4 @@
+import { HandshakeSection } from "../components/HandshakeSection.js";
 import type { MouseEvent, ReactNode } from "react";
 import { motion } from "motion/react";
 import { Reveal } from "../components/Reveal.js";
@@ -178,6 +179,8 @@ export function HomePage({ onSend, onReceive }: Props) {
           ))}
         </div>
       </section>
+
+      <HandshakeSection />
 
       <section className="h-section" id="how">
         <div className="h-wrap">

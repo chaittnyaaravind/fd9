@@ -7,7 +7,6 @@ import { HowItWorksPage } from "./pages/HowItWorks.js";
 import { CreatorPage } from "./pages/Creator.js";
 import { Nav, type RoutePath } from "./components/Nav.js";
 import { Footer } from "./components/Footer.js";
-import { OpeningScene, shouldPlayIntro } from "./components/OpeningScene.js";
 import { useSessionStore, warmUpSignaling } from "./state/session.js";
 import { useSmoothScroll } from "./lib/useSmoothScroll.js";
 
@@ -42,13 +41,6 @@ export function App() {
   const pathRef = useRef(path);
   pathRef.current = path;
 
-  // The opening scene only plays on a fresh visit to "/" with no room
-  // deep-link, never under reduced motion or without WebGL.
-  const [introActive, setIntroActive] = useState(() => {
-    if (path !== "/") return false;
-    if (new URLSearchParams(window.location.search).get("room")) return false;
-    return shouldPlayIntro(!!reduceMotion);
-  });
 
   function navigate(next: RoutePath, opts?: { replace?: boolean; fromPopState?: boolean }) {
     setDirection(VIEW_DEPTH[next] >= VIEW_DEPTH[pathRef.current] ? 1 : -1);
@@ -126,7 +118,6 @@ export function App() {
         </AnimatePresence>
       </main>
       <Footer onNavigate={navigate} />
-      {introActive ? <OpeningScene onComplete={() => setIntroActive(false)} /> : null}
     </div>
   );
 }

@@ -1,0 +1,8 @@
+rig = load() | rig_from_parts(root="sender_axle", name="handshake", density=8500)
+  | joint("j_axle", parent="sender_axle", child="receiver_axle", type="fixed")
+  | joint("j_send", parent="sender_axle", child="sender", type="hinge", anchor=(0,0,0.005), axis=(0,0,1))
+  | joint("j_recv", parent="receiver_axle", child="receiver", type="hinge", anchor=(0.056,0,0.005), axis=(0,0,1))
+  | gear_couple("mesh_1to1", master="j_send", slave="j_recv", ratio=-1.0)
+clip = rig | animate(name="spin", duration=6.0, fps=30, loop=true)
+  | actuate("j_send", from=0, to=360, continuous=true)
+  | lint(swept_collision=true)

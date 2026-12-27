@@ -12,7 +12,7 @@ gsap.registerPlugin(ScrollTrigger);
  * gsap.ticker instead of requestAnimationFrame directly, so both stay on
  * the same clock. gsap.ticker.lagSmoothing(0) stops GSAP from trying to
  * "catch up" after a long tab-backgrounded gap, which would otherwise
- * fling the scroll-linked eagle camera move.
+ * fling scroll-linked scenes such as the handshake gears.
  *
  * Skipped entirely under prefers-reduced-motion: a smoothed/lagged scroll
  * is itself a motion effect, and the plain native scroll it replaces is

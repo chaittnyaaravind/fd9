@@ -1,0 +1,39 @@
+units("mm")
+m = 2.0
+z = 28
+h = 10.0
+cd = m * z
+rp = m * z / 2
+
+def ring(n, r, zz=0, ph=0) = [(r * cos(2 * pi * i / n + ph), r * sin(2 * pi * i / n + ph), zz) for i in range(n)]
+
+# lightening windows between spokes, hub bore and bolt circle
+def arcpts(r, a0, a1, n) = [(r * cos(a0 + (a1 - a0) * i / n), r * sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+wspan = 2 * pi / 5
+web = 0.17
+_sector = extrude2d(arcpts(22.2, web, wspan - web, 16) + arcpts(12.4, wspan - web * 1.9, web * 1.9, 10), -4, h + 4)
+_wins = [_sector | rot(0, 0, 72 * k) for k in range(5)]
+_bolt = cyl(1.0, h + 6, segs=20)
+_bore = cyl(4.2, h + 8, segs=48)
+_face = pipe(rp - 4.5, 10.5, 4.0) | move(0, 0, h + 0.4)
+_faceb = pipe(rp - 4.5, 10.5, 4.0) | move(0, 0, -0.4)
+
+def wheel(name, c, mt, rg) = gear(z, module=m, h=h, pressure_angle=20, z0=0)
+  | bevel(top_rim, 0.35)
+  | bevel(bottom_rim, 0.35)
+  | cut(_wins)
+  | cut(_face) | cut(_faceb)
+  | cut(_bolt, at=ring(6, 7.2, h / 2, pi / 6))
+  | cut(_bore)
+  | smooth(angle=35)
+  | mat(name, color=c, metallic=mt, roughness=rg)
+
+sender = wheel("brass", (0.86, 0.66, 0.30), 0.95, 0.26)
+receiver = wheel("steel", (0.74, 0.77, 0.80), 0.95, 0.22) | rot(0, 0, 180 / z) | move(cd, 0, 0)
+
+_hubp = pipe(3.9, 2.0, h + 6) | move(0, 0, h / 2)
+sender_axle = _hubp | mat("dark_steel", color=(0.16, 0.16, 0.17), metallic=0.9, roughness=0.35)
+receiver_axle = _hubp | move(cd, 0, 0) | mat("dark_steel", color=(0.16, 0.16, 0.17), metallic=0.9, roughness=0.35)
+clearance(sender, receiver)
+section(sender, 5)
+section(sender, 9.5)

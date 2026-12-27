@@ -1,0 +1,6 @@
+hero = import("gears.glb", as="hero") | rot(90, 0, 0) | rot(0, 0, -6) | place(z=0)
+rig = env("studio_3point", ev=-1.0, rot=200)
+key = area_light("key", size=(0.25, 0.18), ev=1.5, temp=3900) | aim(hero, az=-55, el=40, dist=0.35)
+rim = area_light("rim", size=(0.4, 0.06), ev=2.2, temp=3200) | aim(hero, az=165, el=25, dist=0.3)
+cam = camera(fov=26) | frame(hero, fill=0.86, az=-14, el=4)
+render(engine="pt", res=(1600, 1000), spp=128, tone="agx", denoise="atrous", bloom=0.02, transparent=true, strict=true)

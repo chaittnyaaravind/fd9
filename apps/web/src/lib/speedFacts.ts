@@ -1,12 +1,7 @@
 /**
- * Every figure here is sourced, not invented. FD9's numbers are the same
- * real, hash-verified Mac<->iPhone transfer results that used to live on
- * the (now-removed) Performance page. The eagle numbers are real wildlife
- * measurements, not a unit conversion of the FD9 numbers — a data-transfer
- * rate (MiB/s) and a flight speed (mph) are different physical quantities,
- * and treating one as "equal to" the other would be the kind of
- * pseudoscience this project explicitly avoids. These are two real, fast
- * things placed side by side, not a converted equivalence.
+ * Every figure here is sourced, not invented: the same real, hash-verified
+ * Mac<->iPhone transfer results that used to live on the (now-removed)
+ * Performance page.
  */
 export const FD9_SPEED = {
   label: "FD9, verified",
