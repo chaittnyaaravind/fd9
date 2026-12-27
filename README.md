@@ -1,5 +1,9 @@
 # Fd9
 
+**Live: [www.fd9.tech](https://www.fd9.tech)** · peer-to-peer file transfer in the browser
+
+![Fd9 — send files, skip the cloud](apps/web/public/og.png)
+
 Share files from wherever, to whomever. Open the site on two devices, pair them with a QR code or a short code, and the files move directly between the browsers over a WebRTC data channel — never through a server.
 
 ## What this is
@@ -40,7 +44,7 @@ Appending `?forceRelay=1` to the site URL forces `iceTransportPolicy: "relay"`, 
 
 ### Transfer protocol
 
-Each binary message on the data channel is one frame: `[fileIndex: u16][byteOffset: f64][length: u32][payload bytes]`. The sender reads a file through a small, fixed-size re-chunking generator (`readFixedSizeChunks`) built on `Blob.stream()`, so it never holds more than ~2 chunk-sizes of a file in memory regardless of file size. It computes a SHA-256 over the file incrementally (`@noble/hashes`, chunk at a time) and sends the final hex digest after the last chunk; the receiver computes its own incremental hash as bytes arrive and compares before declaring the file complete.
+Each binary message on the data channel is one frame: `[fileIndex: u16][byteOffset: f64][length: u32][payload bytes]`. The sender reads a file through a small, fixed-size re-chunking generator (`readFixedSizeChunks`) built on `Blob.stream()`, so it never holds more than ~2 chunk-sizes of a file in memory regardless of file size. It computes a SHA-256 over the file incrementally (`hash-wasm`, chunk at a time) and sends the final hex digest after the last chunk; the receiver computes its own incremental hash as bytes arrive and compares before declaring the file complete.
 
 Backpressure uses the data channel's native `bufferedAmount`/`bufferedAmountLowThreshold`/`onbufferedamountlow` — the sender stops reading more of the file once buffered-but-unsent bytes exceed 4 MiB, and resumes once they drain below 1 MiB. This is the "bounded in-flight buffer" the spec asked for; it needed no additional queue on top.
 
@@ -117,12 +121,12 @@ The signaling server needs a long-lived process (WebSocket connections), which r
 
 ### Live deployment
 
-- **Web app:** https://fd9-web.vercel.app (Vercel, built from `apps/web` via the root `vercel.json`)
-- **Signaling server:** `wss://fd9-signaling-production.up.railway.app` (Railway, persistent Node process)
+- **Web app:** https://www.fd9.tech (Vercel, built from `apps/web` via the root `vercel.json`; security headers and CSP live there too)
+- **Signaling server:** Render web service defined by the root `render.yaml` blueprint (persistent Node process, health check on `/healthz`). The free tier sleeps when idle, so the web app pings `/healthz` on load to wake it, and the footer shows its live status.
 
 Both npm-workspaces packages need the whole monorepo as build context (`apps/signaling` and `apps/web` both depend on `packages/protocol`), so each platform is configured to build from the repo root rather than a subdirectory:
-- Railway auto-detects `build`/`start` from the root `package.json` (`npm run build` → compiles `packages/protocol` then `apps/signaling`; `npm run start` → `node apps/signaling/dist/server.js`). `ALLOWED_ORIGINS` is set to the Vercel domain above.
-- Vercel uses the root `vercel.json` (`buildCommand: npm run build:web`, `outputDirectory: apps/web/dist`). `VITE_SIGNALING_URL` is set to the `wss://` Railway domain above.
+- Render runs `npm ci --include=dev && npm run build` (compiles `packages/protocol` then `apps/signaling`) and `npm start` (`node apps/signaling/dist/server.js`), as declared in `render.yaml`. `ALLOWED_ORIGINS` lists the fd9.tech domains.
+- Vercel uses the root `vercel.json` (`buildCommand: npm run build:web`, `outputDirectory: apps/web/dist`). `VITE_SIGNALING_URL` is set to the `wss://…onrender.com` domain.
 - A root-level `postinstall` script (`npm run build -w packages/protocol`) exists specifically because `packages/protocol`'s `package.json` `main`/`types` point at its compiled `dist/` output, not `src/` — that's required for a plain `node dist/server.js` to run in production (unlike local dev, which uses `tsx`/Vite that can execute `.ts` directly). Forgetting this is exactly the bug that broke the first deploy attempt; `postinstall` guarantees `dist/` always exists right after any `npm install`, in any environment.
 
 Required production configuration (if deploying your own instance):

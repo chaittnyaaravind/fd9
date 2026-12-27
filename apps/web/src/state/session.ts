@@ -146,14 +146,25 @@ function waitWithTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  */
 const SIGNALING_CONNECT_TIMEOUT_MS = 60000;
 
+let signalingHealthPromise: Promise<boolean> | null = null;
+
 /**
- * Fire-and-forget GET of the signaling server's /healthz on page load, so a host that sleeps when idle
- * (Render free tier) is already awake by the time the user picks a file. Failures are irrelevant here: the
- * real connection attempt reports its own errors.
+ * One GET of the signaling server's /healthz per page load, shared by every caller: it wakes a host that
+ * sleeps when idle (Render free tier) before the user picks a file, and its result drives the footer's
+ * status dot. Resolves false on any failure; the real connection attempt reports its own errors.
  */
+export function signalingHealth(): Promise<boolean> {
+  if (!signalingHealthPromise) {
+    const url = resolveSignalingUrl().replace(/^ws/, "http").replace(/\/?$/, "/healthz");
+    signalingHealthPromise = fetch(url, { cache: "no-store" })
+      .then((res) => res.ok)
+      .catch(() => false);
+  }
+  return signalingHealthPromise;
+}
+
 export function warmUpSignaling(): void {
-  const url = resolveSignalingUrl().replace(/^ws/, "http").replace(/\/?$/, "/healthz");
-  fetch(url, { mode: "no-cors", cache: "no-store" }).catch(() => {});
+  void signalingHealth();
 }
 
 class SignalingUnavailableError extends Error {

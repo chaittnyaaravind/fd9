@@ -1308,10 +1308,10 @@ a {
 }
 
 .footer-grid {
-  max-width: 920px;
+  max-width: 1120px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr;
+  grid-template-columns: 2fr 1fr 1fr 1fr;
   gap: var(--space-6);
 }
 
@@ -1335,7 +1335,8 @@ a {
 }
 
 .footer-col-title {
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1345,6 +1346,7 @@ a {
 
 .footer-link {
   display: block;
+  line-height: 1.6;
   color: var(--text-muted);
   font-size: 14px;
   text-decoration: none;
@@ -1366,7 +1368,11 @@ a {
 }
 
 .footer-bottom {
-  max-width: 920px;
+  max-width: 1120px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-3);
   margin: var(--space-7) auto 0;
   padding-top: var(--space-5);
   border-top: 1px solid var(--hairline);
@@ -2013,4 +2019,47 @@ a {
 .opening-scene-skip:focus-visible {
   outline: 2px solid #e0a93a;
   outline-offset: 3px;
+}
+
+/* footer status (Footer.tsx) */
+.footer-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+.footer-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+.footer-status.is-up .footer-status-dot {
+  background: var(--success);
+  box-shadow: 0 0 0 3px var(--success-wash);
+}
+.footer-status.is-waking .footer-status-dot {
+  background: var(--accent);
+  animation: footer-blink 1.2s var(--ease-in-out) infinite alternate;
+}
+.footer-status.is-down .footer-status-dot {
+  background: var(--danger);
+}
+@keyframes footer-blink {
+  to { opacity: 0.3; }
+}
+@media (max-width: 860px) {
+  .footer-grid { grid-template-columns: 1fr 1fr; }
+  .footer-brand { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .footer-status.is-waking .footer-status-dot { animation: none; }
 }

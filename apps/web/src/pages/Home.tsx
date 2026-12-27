@@ -1,81 +1,95 @@
-import { useEffect, useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { motion } from "motion/react";
 import { Reveal } from "../components/Reveal.js";
-import { TransferVisual } from "../components/TransferVisual.js";
-import { HeroCanvas } from "../components/HeroCanvas.js";
-import { QuoteSection } from "../components/QuoteSection.js";
-import { SpeedSection } from "../components/SpeedSection.js";
+import { ProductWindow } from "../components/ProductWindow.js";
 import { IconDownload, IconUpload } from "../components/icons.js";
-
-gsap.registerPlugin(ScrollTrigger);
+import { FD9_SPEED } from "../lib/speedFacts.js";
+import { GITHUB_URL } from "../lib/creatorLinks.js";
+import "../styles/home.css";
 
 interface Props {
   onSend: () => void;
   onReceive: () => void;
 }
 
+const STACK = ["WebRTC data channels", "DTLS encryption", "SHA-256 per file", "Self-hosted TURN", "TypeScript end to end", "Public on GitHub"];
+
 const STEPS = [
   {
     n: "01",
-    title: "Pair instantly",
-    body: "One device opens a room and shows a QR code and a short code. The other scans or types it — no accounts, no app install."
+    title: "Open a room",
+    body: "The sender picks files and gets a QR code and a six-character code. No account, no install."
   },
   {
     n: "02",
-    title: "Connect directly",
-    body: "Browsers negotiate a WebRTC link straight to each other. Our server only ever helps two browsers find each other — it never sees your files."
+    title: "Introduce, then step aside",
+    body: "Our signaling server relays only the connection handshake: SDP offers and ICE candidates. Then it is out of the path."
   },
   {
     n: "03",
-    title: "Move at full speed",
-    body: "Chunk size is sized to what this exact connection actually supports, with deep pipelining and backpressure — tuned to go as fast as your network and browser allow."
+    title: "Stream, verify, done",
+    body: "Bytes flow browser to browser over an encrypted channel, in 4–256 KiB chunks sized to the link, hashed on both ends."
   }
 ];
 
-const FEATURES = [
-  { title: "Any file, untouched", body: "No conversion, no re-encoding, no arbitrary size cap from Fd9 itself." },
-  { title: "Byte-verified", body: "An incremental SHA-256 runs on both ends. If one bit is wrong, you're told — not left guessing." },
-  { title: "Pause, resume, cancel", body: "Control a transfer mid-flight from either side, without losing what's already landed." },
-  { title: "Visible, not hidden", body: "You always see direct vs. relayed, queued vs. confirmed — never a spinner hiding what's really happening." },
-  { title: "Streams to disk", body: "Large files write straight to storage in Chrome and Edge instead of filling up memory." },
-  { title: "Nothing lingers", body: "Rooms are random, temporary, and gone the moment a session ends or goes unused." }
+const FEATURES: { title: string; body: string; size?: "wide"; meta?: string }[] = [
+  {
+    title: "Streams straight to disk",
+    body: "In Chrome and Edge, large files write to storage as they arrive instead of filling memory, so file size is bounded by your disk.",
+    size: "wide",
+    meta: "File System Access API"
+  },
+  { title: "Byte-verified", body: "An incremental SHA-256 runs on both sides. One wrong bit and you are told.", meta: "per-file hash" },
+  { title: "Survives a network drop", body: "Lose Wi-Fi mid-transfer and it reconnects and resumes, not restarts.", meta: "e2e: 3 s blackout" },
+  {
+    title: "Nothing lingers",
+    body: "Rooms are random and expire 10 minutes after creation if nobody joins. Sessions end within 30 minutes.",
+    size: "wide",
+    meta: "ephemeral by design"
+  },
+  {
+    title: "Honest status",
+    body: "Direct or relayed, queued or confirmed. You see what the connection is really doing, not a spinner that hopes.",
+    size: "wide",
+    meta: "no fake progress"
+  },
+  { title: "Pause, resume, cancel", body: "Control each file from either side without losing what already landed.", meta: "per-file control" }
+];
+
+const FAQ = [
+  {
+    q: "Is anything uploaded to a server?",
+    a: "No file bytes ever touch our server. It only passes the short handshake two browsers need to find each other. If a direct path is blocked, traffic falls back to a TURN relay that forwards encrypted packets it cannot read."
+  },
+  {
+    q: "How big can a file be?",
+    a: "Fd9 sets no limit. Chrome and Edge stream to disk, so multi-gigabyte files work; Firefox and Safari hold the file in memory, which is comfortable up to a few hundred MB."
+  },
+  {
+    q: "Do both devices need to be online at once?",
+    a: "Yes. It is a live, device-to-device transfer, so the receiver joins while the sender's tab is open."
+  },
+  {
+    q: "Does it work across networks?",
+    a: "Yes: same Wi-Fi, different networks, or mobile data. Some campus and corporate networks block direct WebRTC, which is what the relay is for."
+  },
+  {
+    q: "Can I read the code?",
+    a: "Yes. The web app, the signaling server and the wire protocol are all public on GitHub."
+  }
 ];
 
 const SPRING = { type: "spring", stiffness: 420, damping: 34 } as const;
 
-function SpotlightCard({
-  onClick,
-  icon,
-  title,
-  body,
-  variant = "blue"
-}: {
-  onClick: () => void;
-  icon: ReactNode;
-  title: string;
-  body: string;
-  variant?: "blue" | "sand";
-}) {
+function EntryCard({ onClick, icon, title, body }: { onClick: () => void; icon: ReactNode; title: string; body: string }) {
   function handleMove(e: MouseEvent<HTMLButtonElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
-    const style = e.currentTarget.style;
-    style.setProperty("--mx", `${e.clientX - rect.left}px`);
-    style.setProperty("--my", `${e.clientY - rect.top}px`);
+    e.currentTarget.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+    e.currentTarget.style.setProperty("--my", `${e.clientY - rect.top}px`);
   }
-
   return (
-    <motion.button
-      className="entry-card"
-      onClick={onClick}
-      onMouseMove={handleMove}
-      whileHover={{ y: -4, borderColor: "var(--hairline-strong)" }}
-      whileTap={{ scale: 0.98 }}
-      transition={SPRING}
-    >
-      <span className={`icon${variant === "sand" ? " icon-sand" : ""}`} aria-hidden="true">
+    <motion.button className="entry-card" onClick={onClick} onMouseMove={handleMove} whileTap={{ scale: 0.98 }} transition={SPRING}>
+      <span className="icon" aria-hidden="true">
         {icon}
       </span>
       <h3>{title}</h3>
@@ -84,127 +98,126 @@ function SpotlightCard({
   );
 }
 
-/**
- * How far into the pinned scroll range (0..1) the hero text/cue/section
- * fade reaches each beat. Used to drive the eagle's scroll-wipe choreography
- * too, back when the eagle lived in this hero — it's been removed from the
- * homepage entirely (now intro-only, see IntroSequence.tsx), but this pin +
- * text-fade mechanic stays: it's a clean, eagle-independent scroll
- * transition (fade the headline out, hand off to "How it works" with zero
- * dead scroll) that's still worth keeping on its own merits.
- */
-const HERO_TEXT_FADE_END = 0.35;
-const HERO_CUE_FADE_END = 0.12;
-const HERO_SECTION_FADE_START = 0.86;
-
-function Hero() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const cueRef = useRef<HTMLSpanElement>(null);
-  const reduceMotion = useReducedMotion();
-
-  // The ONE authoritative scroll-progress timeline for this section: pins
-  // the hero for exactly its own natural height's worth of scroll (NOT an
-  // extra "+=" on top of that — an earlier version added one extra
-  // viewport-height, which left a dead, fully-invisible ~900px scroll gap
-  // after unpinning, since the hero's own 100vh-tall box still occupies
-  // that much layout space regardless of pin state; verified by walking
-  // getBoundingClientRect() across the handoff in Playwright). Using
-  // "bottom top" as the end means the pin releases at the EXACT scroll
-  // position where the hero's own box would naturally finish anyway, so
-  // "how it works" is immediately adjacent with zero leftover gap.
-  //
-  // Also drives the DOM text fade/exit directly (replacing the old Framer
-  // Motion useScroll/useTransform, which tracked this same element's edges
-  // and would have frozen mid-fade for the whole pinned duration if left in
-  // place alongside a pin).
-  useEffect(() => {
-    if (reduceMotion) return;
-    const section = sectionRef.current;
-    const content = contentRef.current;
-    const cue = cueRef.current;
-    if (!section || !content) return;
-
-    const st = ScrollTrigger.create({
-      trigger: section,
-      start: "top top",
-      end: "bottom top",
-      pin: true,
-      pinSpacing: true,
-      scrub: 1,
-      invalidateOnRefresh: true,
-      onUpdate: (self) => {
-        const progress = self.progress;
-
-        const textProgress = Math.min(1, progress / HERO_TEXT_FADE_END);
-        content.style.opacity = String(1 - textProgress);
-        content.style.transform = `translateY(${-textProgress * 50}px) scale(${1 - textProgress * 0.08})`;
-
-        if (cue) cue.style.opacity = String(1 - Math.min(1, progress / HERO_CUE_FADE_END));
-
-        // A brief fade-to-black in the LAST slice of the pin's own budget
-        // (not extra scroll distance — see the end: "bottom top" note above)
-        // — the eagle is already huge/close by here, so this reads as the
-        // wing sweeping all the way through rather than a hard cut straight
-        // into "How it works".
-        const sectionFade = 1 - Math.max(0, (progress - HERO_SECTION_FADE_START) / (1 - HERO_SECTION_FADE_START));
-        section.style.opacity = String(Math.max(0, sectionFade));
-      }
-    });
-
-    return () => {
-      st.kill();
-      section.style.opacity = "";
-      content.style.opacity = "";
-      content.style.transform = "";
-      if (cue) cue.style.opacity = "";
-    };
-  }, [reduceMotion]);
-
+function SectionHead({ index, label, title, sub }: { index: string; label: string; title: ReactNode; sub?: string }) {
   return (
-    <section className="hero-section" ref={sectionRef}>
-      <HeroCanvas />
-      <div className="container" ref={contentRef} style={{ position: "relative", zIndex: 1 }}>
-        <Reveal>
-          <div className="eyebrow">Device to device</div>
+    <div className="h-head">
+      <Reveal>
+        <div className="micro h-eyebrow">
+          <span className="h-index">{index}</span>
+          {label}
+        </div>
+      </Reveal>
+      <Reveal delay={60}>
+        <h2 className="h-title">{title}</h2>
+      </Reveal>
+      {sub ? (
+        <Reveal delay={110}>
+          <p className="h-sub">{sub}</p>
         </Reveal>
-        <Reveal delay={60}>
-          <h1 className="hero-title">Send files, wherever to whomever.</h1>
-        </Reveal>
-        <Reveal delay={120}>
-          <p className="hero-sub">
-            Pair two browsers with a QR code or a short code, then transfer directly between them — no upload to a
-            server in between.
-          </p>
-        </Reveal>
-        <Reveal delay={160}>
-          <div className="stat-line">SHA-256 verified · WebRTC peer-to-peer · 4–256 KiB adaptive chunks</div>
-        </Reveal>
-        <Reveal delay={200}>
-          <TransferVisual />
-        </Reveal>
-      </div>
-      <div className="scroll-cue" aria-hidden="true">
-        <span ref={cueRef} />
-      </div>
-    </section>
+      ) : null}
+    </div>
   );
 }
 
 export function HomePage({ onSend, onReceive }: Props) {
   return (
-    <>
-      <Hero />
-
-      <section className="section">
-        <div className="container">
+    <div className="home">
+      <section className="h-hero">
+        <div className="h-hero-glow" aria-hidden="true" />
+        <div className="h-wrap">
           <Reveal>
-            <h2 className="eyebrow">How it works</h2>
+            <a className="h-pill" href={GITHUB_URL} target="_blank" rel="noreferrer">
+              <span className="h-pill-tag">Code on GitHub</span>
+              Peer-to-peer, verified, no upload
+              <span aria-hidden="true">→</span>
+            </a>
           </Reveal>
-          <div className="steps">
+          <Reveal delay={60}>
+            <h1 className="h-hero-title">
+              Send files.
+              <br />
+              <span className="h-hero-serif">Skip</span> the cloud.
+            </h1>
+          </Reveal>
+          <Reveal delay={120}>
+            <p className="h-hero-sub">
+              Fd9 moves files straight from one browser to another, then proves every byte arrived with SHA-256.
+              Nothing is stored on our server, ever.
+            </p>
+          </Reveal>
+          <Reveal delay={170}>
+            <div className="h-hero-ctas">
+              <button className="btn btn-primary btn-lg" onClick={onSend}>
+                Send files
+              </button>
+              <button className="btn btn-ghost btn-lg" onClick={onReceive}>
+                I have a code
+              </button>
+            </div>
+          </Reveal>
+          <Reveal delay={210}>
+            <div className="h-hero-meta micro">
+              <span>No account</span>
+              <span>No install</span>
+              <span>No size cap</span>
+            </div>
+          </Reveal>
+        </div>
+
+        <Reveal delay={260} className="h-hero-product">
+          <ProductWindow />
+        </Reveal>
+      </section>
+
+      <section className="h-stack" aria-label="Built with">
+        <div className="h-wrap h-stack-row">
+          {STACK.map((s) => (
+            <span key={s} className="h-stack-item">
+              {s}
+            </span>
+          ))}
+        </div>
+      </section>
+
+      <section className="h-section" id="how">
+        <div className="h-wrap">
+          <SectionHead
+            index="01"
+            label="How it works"
+            title="An introduction, not a delivery."
+            sub="The server helps two browsers find each other. After that, it isn't in the conversation."
+          />
+
+          <Reveal delay={120}>
+            <div className="h-diagram" aria-hidden="true">
+              <div className="h-node">
+                <span className="micro">Sender</span>
+                <strong>Your browser</strong>
+              </div>
+              <div className="h-edge">
+                <span className="h-edge-top">
+                  <span className="micro">signaling · handshake only</span>
+                </span>
+                <span className="h-edge-mid">
+                  <span className="h-edge-pulse" />
+                  <span className="micro h-edge-label">your files · encrypted · direct</span>
+                </span>
+              </div>
+              <div className="h-node">
+                <span className="micro">Receiver</span>
+                <strong>Their browser</strong>
+              </div>
+              <div className="h-node h-node-server">
+                <span className="micro">Fd9 server</span>
+                <strong>Never sees a byte</strong>
+              </div>
+            </div>
+          </Reveal>
+
+          <div className="h-steps">
             {STEPS.map((s, i) => (
-              <Reveal key={s.n} delay={i * 90} className="step" direction={i % 2 ? "right" : "left"}>
-                <div className="step-n">{s.n}</div>
+              <Reveal key={s.n} delay={i * 70} className="h-step">
+                <div className="micro h-step-n">{s.n}</div>
                 <h3>{s.title}</h3>
                 <p>{s.body}</p>
               </Reveal>
@@ -213,38 +226,13 @@ export function HomePage({ onSend, onReceive }: Props) {
         </div>
       </section>
 
-      <section className="section section-register">
-        <div className="container">
-          <Reveal>
-            <div className="eyebrow">Why Fd9</div>
-          </Reveal>
-          <Reveal delay={60}>
-            <h2 className="register-title">Your files are yours. Even in transit.</h2>
-          </Reveal>
-          <Reveal delay={120}>
-            <p className="register-body">
-              Most "share a file" tools quietly upload your file to a server first. Fd9 doesn't — the signaling
-              server only helps two browsers describe a connection to each other (think: an introduction, not a
-              delivery). Once that handshake is done, bytes move directly between the two devices over an
-              encrypted WebRTC channel. If the server disappeared the instant your transfer started, your
-              transfer would keep going.
-            </p>
-          </Reveal>
-        </div>
-      </section>
-
-      <QuoteSection quote="The fastest way to send a file is to never upload it at all." />
-
-      <SpeedSection />
-
-      <section className="section">
-        <div className="container container-wide">
-          <Reveal>
-            <div className="eyebrow">What it can do</div>
-          </Reveal>
-          <div className="feature-grid">
+      <section className="h-section">
+        <div className="h-wrap">
+          <SectionHead index="02" label="Capabilities" title="Built for the big file." />
+          <div className="h-bento">
             {FEATURES.map((f, i) => (
-              <Reveal key={f.title} delay={i * 70} className="feature-card" direction={i % 2 ? "right" : "left"}>
+              <Reveal key={f.title} delay={i * 60} className={`h-cell${f.size === "wide" ? " is-wide" : ""}`}>
+                {f.meta ? <div className="micro h-cell-meta">{f.meta}</div> : null}
                 <h3>{f.title}</h3>
                 <p>{f.body}</p>
               </Reveal>
@@ -253,39 +241,141 @@ export function HomePage({ onSend, onReceive }: Props) {
         </div>
       </section>
 
-      <section className="section cta-section">
-        <div className="container">
+      <section className="h-section h-register">
+        <div className="h-wrap h-register-inner">
           <Reveal>
-            <div className="eyebrow">Ready when you are</div>
+            <div className="micro h-eyebrow">
+              <span className="h-index">03</span>Privacy
+            </div>
           </Reveal>
           <Reveal delay={60}>
-            <h2 className="register-title" style={{ marginBottom: "var(--space-6)" }}>
-              Start a transfer
-            </h2>
+            <blockquote className="h-register-quote">
+              If our server vanished the moment your transfer started, the transfer would keep going.
+            </blockquote>
           </Reveal>
           <Reveal delay={120}>
+            <p className="h-sub">
+              Most share links upload your file first and hand out a download. Fd9 never holds the file, so there is
+              nothing to leak, retain, or scan.
+            </p>
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="h-section">
+        <div className="h-wrap">
+          <SectionHead
+            index="04"
+            label="Proof"
+            title="Measured, not promised."
+            sub="Numbers from real devices on real networks, and the test suite that guards them."
+          />
+          <div className="h-stats">
+            <Reveal className="h-stat">
+              <div className="h-stat-value">{FD9_SPEED.peak}</div>
+              <div className="micro">peak, Mac ↔ iPhone via relay</div>
+            </Reveal>
+            <Reveal delay={60} className="h-stat">
+              <div className="h-stat-value">3 s</div>
+              <div className="micro">network blackout survived mid-transfer</div>
+            </Reveal>
+            <Reveal delay={120} className="h-stat">
+              <div className="h-stat-value">66</div>
+              <div className="micro">unit tests across 3 packages</div>
+            </Reveal>
+            <Reveal delay={180} className="h-stat">
+              <div className="h-stat-value">0</div>
+              <div className="micro">bytes of your files on our server</div>
+            </Reveal>
+          </div>
+          <Reveal delay={200}>
+            <p className="h-footnote">
+              Peak measured over 8 parallel connections through a self-hosted TURN relay; sustained was{" "}
+              {FD9_SPEED.sustained}. Direct peer-to-peer links, when a network allows them, skip the relay entirely.
+            </p>
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="h-section">
+        <div className="h-wrap h-split">
+          <SectionHead
+            index="05"
+            label="Under the hood"
+            title="A small, typed protocol."
+            sub="Every message is validated with a schema on both ends. Files are offered, approved, streamed, then sealed with a hash."
+          />
+          <Reveal delay={120} className="h-code">
+            <div className="h-code-bar">
+              <span className="micro">packages/protocol · transfer.ts</span>
+            </div>
+            <pre>
+              <code>
+                <span className="c-dim">{"// sender → receiver"}</span>
+                {"\n"}
+                {"{ "}
+                <span className="c-key">type</span>: <span className="c-str">"file-offer"</span>, <span className="c-key">files</span>: [ … ] {"}"}
+                {"\n\n"}
+                <span className="c-dim">{"// receiver → sender, per file"}</span>
+                {"\n"}
+                {"{ "}
+                <span className="c-key">type</span>: <span className="c-str">"file-offer-response"</span>, … {"}"}
+                {"\n\n"}
+                <span className="c-dim">{"// bytes written, not just received"}</span>
+                {"\n"}
+                {"{ "}
+                <span className="c-key">type</span>: <span className="c-str">"chunk-ack"</span>, <span className="c-key">confirmedBytes</span> {"}"}
+                {"\n\n"}
+                <span className="c-dim">{"// the seal"}</span>
+                {"\n"}
+                {"{ "}
+                <span className="c-key">type</span>: <span className="c-str">"file-trailer"</span>, <span className="c-key">sha256Hex</span> {"}"}
+              </code>
+            </pre>
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="h-section">
+        <div className="h-wrap h-split">
+          <SectionHead index="06" label="FAQ" title="Questions, answered plainly." />
+          <div className="h-faq">
+            {FAQ.map((f, i) => (
+              <Reveal key={f.q} delay={i * 50}>
+                <details className="h-faq-item">
+                  <summary>{f.q}</summary>
+                  <p>{f.a}</p>
+                </details>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="h-section h-cta">
+        <div className="h-wrap">
+          <SectionHead index="07" label="Start" title="Start a transfer" />
+          <Reveal delay={120}>
             <div className="entry-grid">
-              <SpotlightCard
+              <EntryCard
                 onClick={onSend}
                 icon={<IconUpload />}
                 title="Send files"
                 body="Pick files, share a code, and start sending the moment the other device joins."
               />
-              <SpotlightCard
+              <EntryCard
                 onClick={onReceive}
                 icon={<IconDownload />}
-                variant="sand"
                 title="Receive files"
                 body="Enter a code or scan a QR code to connect and approve what comes in."
               />
             </div>
           </Reveal>
-          <p className="footnote">
-            Works in modern Chrome, Edge, Firefox, and Safari. Large transfers stream straight to disk in
-            Chrome/Edge; other browsers hold the file in memory up to a few hundred MB.
+          <p className="h-footnote">
+            Works in current Chrome, Edge, Firefox and Safari. Large files stream to disk in Chrome and Edge.
           </p>
         </div>
       </section>
-    </>
+    </div>
   );
 }

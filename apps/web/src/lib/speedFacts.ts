@@ -16,12 +16,3 @@ export const FD9_SPEED = {
   sustainedNote: "sustained average, every lane count tested",
   source: "Real Mac ↔ iPhone transfer, hash-verified end to end, over a self-hosted TURN relay. Direct peer-to-peer could not establish on any of the real networks tested so far."
 };
-
-export const EAGLE_SPEED = {
-  label: "Golden eagle, verified",
-  peak: "~200 mph",
-  peakNote: "diving stoop",
-  sustained: "30–40 mph",
-  sustainedNote: "typical level flight",
-  source: "Cornell Lab of Ornithology (Handbook of Bird Biology). The oft-repeated ‘240 mph eagle’ claim is actually about peregrine falcons, not eagles — kept out of this comparison on purpose."
-};

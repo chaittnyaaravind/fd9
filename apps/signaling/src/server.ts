@@ -217,7 +217,8 @@ function handleTurnCredentialsRequest(req: import("node:http").IncomingMessage, 
 
 const server = createServer((req, res) => {
   if (req.url === "/healthz") {
-    res.writeHead(200, { "content-type": "text/plain" });
+    // Readable cross-origin so the web app can show a live status; it reveals nothing but "ok".
+    res.writeHead(200, { "content-type": "text/plain", "access-control-allow-origin": "*", "cache-control": "no-store" });
     res.end("ok");
     return;
   }

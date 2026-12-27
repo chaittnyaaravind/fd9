@@ -35,12 +35,15 @@
   --creator-ice: #7dd3fc;
   --creator-ice-wash: rgb(125 211 252 / 12%);
 
-  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+  /* Geist does 80% of the work; Instrument Serif has one job (the register switch); Geist Mono is metadata. */
+  --font-ui: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
+  --radius-xs: 8px;
   --radius-sm: 12px;
   --radius-md: 20px;
+  --radius-lg: 20px;
   --radius-pill: 999px;
 
   --shadow-card: inset 0 1px 0 rgb(245 241 234 / 5%);
@@ -50,6 +53,8 @@
   --ease-out: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-ui: cubic-bezier(0.4, 0, 0.1, 1);
   --ease-snap: cubic-bezier(0.35, 0, 0, 1);
+  --ease-hover: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --dur-hover: 120ms;
   --dur-ui: 180ms;
   --dur-panel: 400ms;
