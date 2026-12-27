@@ -7,7 +7,10 @@ export default defineConfig({
   retries: 0,
   use: {
     baseURL: "http://localhost:5173",
-    trace: "retain-on-failure"
+    trace: "retain-on-failure",
+    // These specs test the transfer path, not the homepage choreography: reduced motion skips the
+    // opening eagle scene and the scroll pin, which would otherwise sit over the entry buttons.
+    reducedMotion: "reduce"
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [

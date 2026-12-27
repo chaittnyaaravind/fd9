@@ -75,7 +75,7 @@ for (const sizeMiB of SIZES_MIB) {
     let result: BenchResult["result"] = "FAIL";
     try {
       await sender.goto(WEB_URL);
-      await sender.getByRole("button", { name: /send files/i }).click();
+      await sender.getByRole("button", { name: /^send files pick/i }).click();
       await sender.evaluate((bytes) => {
         const store = (window as unknown as { __fd9Store: { getState(): { startSendingBenchmark(n: number): Promise<void> } } }).__fd9Store;
         void store.getState().startSendingBenchmark(bytes);
@@ -84,7 +84,7 @@ for (const sizeMiB of SIZES_MIB) {
       const code = await sender.locator(".room-code").innerText({ timeout: 15_000 });
 
       await receiver.goto(WEB_URL);
-      await receiver.getByRole("button", { name: /receive files/i }).click();
+      await receiver.getByRole("button", { name: /^receive files enter/i }).click();
       await receiver.getByLabel("Room code").fill(code);
       await receiver.getByRole("button", { name: /join session/i }).click();
       await expect(receiver.getByText("Incoming files")).toBeVisible({ timeout: 10_000 });

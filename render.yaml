@@ -1,0 +1,23 @@
+# Render Blueprint for the Fd9 signaling server (a long-lived WebSocket process).
+# Render > New > Blueprint > pick this repo. The frontend stays on Vercel.
+services:
+  - type: web
+    runtime: node
+    name: fd9-signaling
+    plan: free # sleeps after ~15 min idle; the web app pings /healthz on load to wake it
+    region: oregon
+    buildCommand: npm ci --include=dev && npm run build # devDeps hold tsc; NODE_ENV=production would skip them
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "20"
+      - key: ALLOWED_ORIGINS
+        value: https://www.fd9.tech,https://fd9.tech,https://fd9-web.vercel.app
+      # Optional: self-hosted coturn on Fly (see ~/fd9-turn). Set in the dashboard, never here.
+      - key: TURN_URLS
+        sync: false
+      - key: TURN_SECRET
+        sync: false

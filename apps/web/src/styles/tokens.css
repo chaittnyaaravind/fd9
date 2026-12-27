@@ -8,13 +8,16 @@
   --hairline: rgb(245 241 234 / 10%);
   --hairline-strong: rgb(245 241 234 / 18%);
 
-  --accent: #4c8cff;
-  --accent-hover: #6ea0ff;
-  --accent-wash: rgb(76 140 255 / 14%);
+  /* "Apex" theme — talon gold primary, altitude ice secondary. Token names
+     kept as --accent/--sand (not renamed) so every existing component that
+     already consumes them site-wide picks up the new palette automatically. */
+  --accent: #e0a93a;
+  --accent-hover: #ecc066;
+  --accent-wash: rgb(224 169 58 / 14%);
 
-  --sand: #d9b88a;
-  --sand-hover: #e6cba3;
-  --sand-wash: rgb(217 184 138 / 14%);
+  --sand: #8fb8c9;
+  --sand-hover: #a9cad8;
+  --sand-wash: rgb(143 184 201 / 14%);
 
   --success: #3dd68c;
   --success-wash: rgb(61 214 140 / 14%);

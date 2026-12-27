@@ -1,11 +1,16 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { MouseEvent, ReactNode } from "react";
-import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Reveal } from "../components/Reveal.js";
 import { TransferVisual } from "../components/TransferVisual.js";
 import { HeroCanvas } from "../components/HeroCanvas.js";
 import { QuoteSection } from "../components/QuoteSection.js";
+import { SpeedSection } from "../components/SpeedSection.js";
 import { IconDownload, IconUpload } from "../components/icons.js";
+
+gsap.registerPlugin(ScrollTrigger);
 
 interface Props {
   onSend: () => void;
@@ -79,25 +84,87 @@ function SpotlightCard({
   );
 }
 
+/**
+ * How far into the pinned scroll range (0..1) the hero text/cue/section
+ * fade reaches each beat. Used to drive the eagle's scroll-wipe choreography
+ * too, back when the eagle lived in this hero — it's been removed from the
+ * homepage entirely (now intro-only, see IntroSequence.tsx), but this pin +
+ * text-fade mechanic stays: it's a clean, eagle-independent scroll
+ * transition (fade the headline out, hand off to "How it works" with zero
+ * dead scroll) that's still worth keeping on its own merits.
+ */
+const HERO_TEXT_FADE_END = 0.35;
+const HERO_CUE_FADE_END = 0.12;
+const HERO_SECTION_FADE_START = 0.86;
+
 function Hero() {
-  const ref = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const cueRef = useRef<HTMLSpanElement>(null);
   const reduceMotion = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
-  const opacity = useTransform(scrollYProgress, [0, 1], [1, 0]);
-  const scale = useTransform(scrollYProgress, [0, 1], [1, 0.94]);
-  const y = useTransform(scrollYProgress, [0, 1], [0, -40]);
+
+  // The ONE authoritative scroll-progress timeline for this section: pins
+  // the hero for exactly its own natural height's worth of scroll (NOT an
+  // extra "+=" on top of that — an earlier version added one extra
+  // viewport-height, which left a dead, fully-invisible ~900px scroll gap
+  // after unpinning, since the hero's own 100vh-tall box still occupies
+  // that much layout space regardless of pin state; verified by walking
+  // getBoundingClientRect() across the handoff in Playwright). Using
+  // "bottom top" as the end means the pin releases at the EXACT scroll
+  // position where the hero's own box would naturally finish anyway, so
+  // "how it works" is immediately adjacent with zero leftover gap.
+  //
+  // Also drives the DOM text fade/exit directly (replacing the old Framer
+  // Motion useScroll/useTransform, which tracked this same element's edges
+  // and would have frozen mid-fade for the whole pinned duration if left in
+  // place alongside a pin).
+  useEffect(() => {
+    if (reduceMotion) return;
+    const section = sectionRef.current;
+    const content = contentRef.current;
+    const cue = cueRef.current;
+    if (!section || !content) return;
+
+    const st = ScrollTrigger.create({
+      trigger: section,
+      start: "top top",
+      end: "bottom top",
+      pin: true,
+      pinSpacing: true,
+      scrub: 1,
+      invalidateOnRefresh: true,
+      onUpdate: (self) => {
+        const progress = self.progress;
+
+        const textProgress = Math.min(1, progress / HERO_TEXT_FADE_END);
+        content.style.opacity = String(1 - textProgress);
+        content.style.transform = `translateY(${-textProgress * 50}px) scale(${1 - textProgress * 0.08})`;
+
+        if (cue) cue.style.opacity = String(1 - Math.min(1, progress / HERO_CUE_FADE_END));
+
+        // A brief fade-to-black in the LAST slice of the pin's own budget
+        // (not extra scroll distance — see the end: "bottom top" note above)
+        // — the eagle is already huge/close by here, so this reads as the
+        // wing sweeping all the way through rather than a hard cut straight
+        // into "How it works".
+        const sectionFade = 1 - Math.max(0, (progress - HERO_SECTION_FADE_START) / (1 - HERO_SECTION_FADE_START));
+        section.style.opacity = String(Math.max(0, sectionFade));
+      }
+    });
+
+    return () => {
+      st.kill();
+      section.style.opacity = "";
+      content.style.opacity = "";
+      content.style.transform = "";
+      if (cue) cue.style.opacity = "";
+    };
+  }, [reduceMotion]);
 
   return (
-    <section className="hero-section" ref={ref}>
+    <section className="hero-section" ref={sectionRef}>
       <HeroCanvas />
-      <motion.div
-        className="container"
-        style={{
-          position: "relative",
-          zIndex: 1,
-          ...(reduceMotion ? undefined : { opacity, scale, y })
-        }}
-      >
+      <div className="container" ref={contentRef} style={{ position: "relative", zIndex: 1 }}>
         <Reveal>
           <div className="eyebrow">Device to device</div>
         </Reveal>
@@ -116,9 +183,9 @@ function Hero() {
         <Reveal delay={200}>
           <TransferVisual />
         </Reveal>
-      </motion.div>
+      </div>
       <div className="scroll-cue" aria-hidden="true">
-        <span />
+        <span ref={cueRef} />
       </div>
     </section>
   );
@@ -167,6 +234,8 @@ export function HomePage({ onSend, onReceive }: Props) {
       </section>
 
       <QuoteSection quote="The fastest way to send a file is to never upload it at all." />
+
+      <SpeedSection />
 
       <section className="section">
         <div className="container container-wide">

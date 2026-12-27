@@ -8,6 +8,8 @@ const LazyHeroScene = lazy(() => import("./three/HeroScene.js"));
  * field standing in for "devices on a network." Deliberately restrained:
  * no bloom/postprocessing, no literal device models (TransferVisual
  * already owns that job), just depth and motion behind the real content.
+ * The eagle lives only in the cinematic intro now (IntroSequence.tsx) —
+ * this component takes no launch-state or scroll-progress props anymore.
  *
  * Reduced-motion users get nothing here at all — not even the JS chunk is
  * requested — and fall back to the existing CSS radial-gradient backdrop
@@ -54,12 +56,7 @@ export function HeroCanvas() {
   return (
     <div className="hero-canvas-wrap" ref={wrapRef} aria-hidden="true">
       <Suspense fallback={null}>
-        <LazyHeroScene
-          particleCount={narrow ? 70 : 170}
-          parallax={!coarsePointer}
-          paused={!visible}
-          mouseRef={mouseRef}
-        />
+        <LazyHeroScene particleCount={narrow ? 70 : 170} parallax={!coarsePointer} paused={!visible} mouseRef={mouseRef} />
       </Suspense>
     </div>
   );

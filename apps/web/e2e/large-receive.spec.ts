@@ -36,7 +36,7 @@ test("receives a file larger than the old 1.5 GiB in-memory cap via the IndexedD
 
   try {
     await sender.goto("/");
-    await sender.getByRole("button", { name: /send files/i }).click();
+    await sender.getByRole("button", { name: /^send files pick/i }).click();
     const chooserPromise = sender.waitForEvent("filechooser");
     await sender.locator(".dropzone").click();
     const chooser = await chooserPromise;
@@ -44,7 +44,7 @@ test("receives a file larger than the old 1.5 GiB in-memory cap via the IndexedD
     const code = await sender.locator(".room-code").innerText();
 
     await receiver.goto("/");
-    await receiver.getByRole("button", { name: /receive files/i }).click();
+    await receiver.getByRole("button", { name: /^receive files enter/i }).click();
     await receiver.getByLabel("Room code").fill(code);
     await receiver.getByRole("button", { name: /join session/i }).click();
     await expect(receiver.getByText("Incoming files")).toBeVisible({ timeout: 10_000 });

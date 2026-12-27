@@ -101,7 +101,7 @@ for (const sizeMiB of SIZES_MIB) {
     let result: SizeResult["result"] = "FAIL";
     try {
       await sender.goto("/");
-      await sender.getByRole("button", { name: /send files/i }).click();
+      await sender.getByRole("button", { name: /^send files pick/i }).click();
       const chooserPromise = sender.waitForEvent("filechooser");
       await sender.locator(".dropzone").click();
       const chooser = await chooserPromise;
@@ -109,7 +109,7 @@ for (const sizeMiB of SIZES_MIB) {
       const code = await sender.locator(".room-code").innerText();
 
       await receiver.goto("/");
-      await receiver.getByRole("button", { name: /receive files/i }).click();
+      await receiver.getByRole("button", { name: /^receive files enter/i }).click();
       await receiver.getByLabel("Room code").fill(code);
       await receiver.getByRole("button", { name: /join session/i }).click();
       await expect(receiver.getByText("Incoming files")).toBeVisible({ timeout: 10_000 });

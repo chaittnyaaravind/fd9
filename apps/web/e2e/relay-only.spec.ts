@@ -29,7 +29,7 @@ test("forced relay-only ICE still transfers a file through TURN", async ({ brows
   const receiver = await receiverCtx.newPage();
 
   await sender.goto("/?forceRelay=1");
-  await sender.getByRole("button", { name: /send files/i }).click();
+  await sender.getByRole("button", { name: /^send files pick/i }).click();
 
   const chooserPromise = sender.waitForEvent("filechooser");
   await sender.locator(".dropzone").click();
@@ -39,7 +39,7 @@ test("forced relay-only ICE still transfers a file through TURN", async ({ brows
   const code = await sender.locator(".room-code").innerText();
 
   await receiver.goto("/?forceRelay=1");
-  await receiver.getByRole("button", { name: /receive files/i }).click();
+  await receiver.getByRole("button", { name: /^receive files enter/i }).click();
   await receiver.getByLabel("Room code").fill(code);
   await receiver.getByRole("button", { name: /join session/i }).click();
 

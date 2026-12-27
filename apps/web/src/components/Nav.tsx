@@ -3,7 +3,7 @@ import { motion, useReducedMotion, AnimatePresence } from "motion/react";
 import { IconClose, IconGithub, IconMenu } from "./icons.js";
 import { GITHUB_URL } from "../lib/creatorLinks.js";
 
-export type RoutePath = "/" | "/send" | "/receive" | "/how-it-works" | "/performance" | "/creator";
+export type RoutePath = "/" | "/send" | "/receive" | "/how-it-works" | "/creator";
 
 interface Props {
   scrolled: boolean;
@@ -14,7 +14,6 @@ interface Props {
 const LINKS: { path: RoutePath; label: string }[] = [
   { path: "/send", label: "Transfer" },
   { path: "/how-it-works", label: "How it works" },
-  { path: "/performance", label: "Performance" },
   { path: "/creator", label: "Creator" }
 ];
 

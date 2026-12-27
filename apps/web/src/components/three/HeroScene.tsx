@@ -2,9 +2,19 @@ import { useMemo, useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
-const ACCENT = new THREE.Color("#4c8cff");
-const SAND = new THREE.Color("#d9b88a");
+const ACCENT = new THREE.Color("#e0a93a");
+const SAND = new THREE.Color("#8fb8c9");
+const FOG_COLOR = new THREE.Color("#0a0d12");
 
+/**
+ * The eagle (model, trailing particles, eye-bloom postprocessing, and the
+ * scroll-driven "wipe" camera choreography that used to zoom toward it) has
+ * been removed from the homepage hero entirely — it now lives ONLY inside
+ * the cinematic intro (IntroEagleScene.tsx), which mounts once on a fresh
+ * visit and unmounts for good afterward. This scene is now just the ambient
+ * golden particle field + fog the homepage keeps behind its headline; the
+ * camera is static since there's no eagle for it to move toward.
+ */
 interface FieldProps {
   particleCount: number;
   parallax: boolean;
@@ -72,6 +82,19 @@ interface Props {
   mouseRef: React.RefObject<{ x: number; y: number }>;
 }
 
+function Scene({ particleCount, parallax, mouseRef }: Omit<Props, "paused">) {
+  return (
+    <>
+      <fog attach="fog" args={[FOG_COLOR, 6, 14]} />
+      <ambientLight intensity={0.22} />
+      <directionalLight position={[2, 3, -6]} intensity={5.5} color={ACCENT} />
+      <directionalLight position={[-4, 2, -3]} intensity={2.4} color={SAND} />
+      <directionalLight position={[2, -2, 5]} intensity={0.7} color={SAND} />
+      <NetworkField particleCount={particleCount} parallax={parallax} mouseRef={mouseRef} />
+    </>
+  );
+}
+
 /**
  * The actual WebGL content — lives in its own chunk (dynamically imported by
  * HeroCanvas) so three.js / @react-three/fiber never land in the main bundle
@@ -82,10 +105,14 @@ export default function HeroScene({ particleCount, parallax, paused, mouseRef }:
     <Canvas
       dpr={[1, 1.5]}
       gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
-      camera={{ position: [0, 0, 6], fov: 45 }}
+      camera={{ position: [0, 0.2, 7.5], fov: 42 }}
       frameloop={paused ? "never" : "always"}
+      onCreated={({ gl }) => {
+        gl.toneMapping = THREE.ACESFilmicToneMapping;
+        gl.toneMappingExposure = 1.1;
+      }}
     >
-      <NetworkField particleCount={particleCount} parallax={parallax} mouseRef={mouseRef} />
+      <Scene particleCount={particleCount} parallax={parallax} mouseRef={mouseRef} />
     </Canvas>
   );
 }

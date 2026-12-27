@@ -14,10 +14,10 @@ test("pairs two browser contexts and transfers a file byte-for-byte", async ({ b
   const receiver = await receiverCtx.newPage();
 
   await sender.goto("/");
-  await sender.getByRole("button", { name: /send files/i }).click();
+  await sender.getByRole("button", { name: /^send files pick/i }).click();
 
   const chooserPromise = sender.waitForEvent("filechooser");
-  await sender.getByRole("button", { name: /drop files here/i }).click();
+  await sender.getByRole("button", { name: /drop files here/i }).first().click();
   const chooser = await chooserPromise;
   await chooser.setFiles(fixturePath);
 
@@ -25,7 +25,7 @@ test("pairs two browser contexts and transfers a file byte-for-byte", async ({ b
   expect(code).toMatch(/^[A-Z0-9]{4,8}$/);
 
   await receiver.goto("/");
-  await receiver.getByRole("button", { name: /receive files/i }).click();
+  await receiver.getByRole("button", { name: /^receive files enter/i }).click();
   await receiver.getByLabel("Room code").fill(code);
   await receiver.getByRole("button", { name: /join session/i }).click();
 
@@ -49,7 +49,7 @@ test("pairs two browser contexts and transfers a file byte-for-byte", async ({ b
 
 test("rejects joining with a nonexistent room code", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /receive files/i }).click();
+  await page.getByRole("button", { name: /^receive files enter/i }).click();
   await page.getByLabel("Room code").fill("ZZZZZZ");
   await page.getByRole("button", { name: /join session/i }).click();
 

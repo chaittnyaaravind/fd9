@@ -31,9 +31,6 @@ export function Footer({ onNavigate }: Props) {
           <button className="footer-link footer-link-button" onClick={() => onNavigate("/how-it-works")}>
             How it works
           </button>
-          <button className="footer-link footer-link-button" onClick={() => onNavigate("/performance")}>
-            Performance
-          </button>
         </div>
       </div>
       <div className="footer-bottom">

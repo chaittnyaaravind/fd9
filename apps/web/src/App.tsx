@@ -4,22 +4,22 @@ import { HomePage } from "./pages/Home.js";
 import { SendPage } from "./pages/Send.js";
 import { ReceivePage } from "./pages/Receive.js";
 import { HowItWorksPage } from "./pages/HowItWorks.js";
-import { PerformancePage } from "./pages/Performance.js";
 import { CreatorPage } from "./pages/Creator.js";
 import { Nav, type RoutePath } from "./components/Nav.js";
 import { Footer } from "./components/Footer.js";
-import { useSessionStore } from "./state/session.js";
+import { OpeningScene, shouldPlayIntro } from "./components/OpeningScene.js";
+import { useSessionStore, warmUpSignaling } from "./state/session.js";
+import { useSmoothScroll } from "./lib/useSmoothScroll.js";
 
 const VIEW_DEPTH: Record<RoutePath, number> = {
   "/": 0,
   "/how-it-works": 1,
-  "/performance": 1,
   "/creator": 1,
   "/send": 1,
   "/receive": 1
 };
 
-const KNOWN_PATHS = new Set<RoutePath>(["/", "/send", "/receive", "/how-it-works", "/performance", "/creator"]);
+const KNOWN_PATHS = new Set<RoutePath>(["/", "/send", "/receive", "/how-it-works", "/creator"]);
 
 function resolvePath(pathname: string): RoutePath {
   return KNOWN_PATHS.has(pathname as RoutePath) ? (pathname as RoutePath) : "/";
@@ -37,9 +37,18 @@ export function App() {
   const [joinRoomId, setJoinRoomId] = useState<string | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const reset = useSessionStore((s) => s.reset);
+  useSmoothScroll();
   const reduceMotion = useReducedMotion();
   const pathRef = useRef(path);
   pathRef.current = path;
+
+  // The opening scene only plays on a fresh visit to "/" with no room
+  // deep-link, never under reduced motion or without WebGL.
+  const [introActive, setIntroActive] = useState(() => {
+    if (path !== "/") return false;
+    if (new URLSearchParams(window.location.search).get("room")) return false;
+    return shouldPlayIntro(!!reduceMotion);
+  });
 
   function navigate(next: RoutePath, opts?: { replace?: boolean; fromPopState?: boolean }) {
     setDirection(VIEW_DEPTH[next] >= VIEW_DEPTH[pathRef.current] ? 1 : -1);
@@ -55,6 +64,7 @@ export function App() {
   // the receive flow — kept as a query param (not folded into the path
   // scheme) since it carries a per-session value, not a page identity.
   useEffect(() => {
+    warmUpSignaling();
     const params = new URLSearchParams(window.location.search);
     const room = params.get("room");
     if (room) {
@@ -109,8 +119,6 @@ export function App() {
               <ReceivePage initialRoomId={joinRoomId} onExit={goHome} />
             ) : path === "/how-it-works" ? (
               <HowItWorksPage />
-            ) : path === "/performance" ? (
-              <PerformancePage />
             ) : (
               <CreatorPage />
             )}
@@ -118,6 +126,7 @@ export function App() {
         </AnimatePresence>
       </main>
       <Footer onNavigate={navigate} />
+      {introActive ? <OpeningScene onComplete={() => setIntroActive(false)} /> : null}
     </div>
   );
 }

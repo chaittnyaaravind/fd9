@@ -138,8 +138,23 @@ function waitWithTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   ]);
 }
 
-/** Bounds the signaling WebSocket's own opening handshake (e.g. a CORS/origin rejection, or the server being unreachable) — distinct from CONNECTION_ESTABLISH_TIMEOUT_MS, which only covers ICE/peer connection after signaling is already open. */
-const SIGNALING_CONNECT_TIMEOUT_MS = 15000;
+/**
+ * Bounds the signaling WebSocket's own opening handshake (e.g. the server being unreachable) — distinct from
+ * CONNECTION_ESTABLISH_TIMEOUT_MS, which only covers ICE/peer connection after signaling is already open. An
+ * explicit rejection still fails at once via the "closed" state; this only caps a handshake that hangs. 60s
+ * covers a free-tier host waking from sleep (~30-50s), which warmUpSignaling() normally hides entirely.
+ */
+const SIGNALING_CONNECT_TIMEOUT_MS = 60000;
+
+/**
+ * Fire-and-forget GET of the signaling server's /healthz on page load, so a host that sleeps when idle
+ * (Render free tier) is already awake by the time the user picks a file. Failures are irrelevant here: the
+ * real connection attempt reports its own errors.
+ */
+export function warmUpSignaling(): void {
+  const url = resolveSignalingUrl().replace(/^ws/, "http").replace(/\/?$/, "/healthz");
+  fetch(url, { mode: "no-cors", cache: "no-store" }).catch(() => {});
+}
 
 class SignalingUnavailableError extends Error {
   constructor() {
