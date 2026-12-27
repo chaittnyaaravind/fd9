@@ -131,6 +131,31 @@ for (const sizeMiB of SIZES_MIB) {
         await receiver.getByRole("button", { name: /^accept( anyway)?$/i }).click();
       }
 
+      if (process.env.FD9_BENCH_PROFILE) {
+        // 8 s CPU profile of each side mid-transfer; prints the top self-time functions.
+        const profile = async (who: string, p: typeof sender) => {
+          const cdp = await p.context().newCDPSession(p);
+          await cdp.send("Profiler.enable");
+          await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
+          await cdp.send("Profiler.start");
+          await new Promise((r) => setTimeout(r, 8000));
+          const { profile: prof } = (await cdp.send("Profiler.stop")) as { profile: { nodes: { id: number; callFrame: { functionName: string; url: string; lineNumber: number } }[]; samples: number[] } };
+          const counts = new Map<number, number>();
+          for (const id of prof.samples) counts.set(id, (counts.get(id) ?? 0) + 1);
+          const byName = new Map<string, number>();
+          for (const n of prof.nodes) {
+            const c = counts.get(n.id) ?? 0;
+            if (!c) continue;
+            const key = `${n.callFrame.functionName || "(anon)"} ${n.callFrame.url.split("/").pop()}:${n.callFrame.lineNumber}`;
+            byName.set(key, (byName.get(key) ?? 0) + c);
+          }
+          const total = prof.samples.length;
+          console.log(`--- ${who} profile (top self time) ---`);
+          for (const [k, c] of [...byName].sort((a, b) => b[1] - a[1]).slice(0, 14)) console.log(`${who} ${((100 * c) / total).toFixed(1)}%  ${k}`);
+        };
+        await new Promise((r) => setTimeout(r, 4000));
+        await Promise.all([profile("sender", sender), profile("receiver", receiver)]);
+      }
       const failedLocator = receiver.locator(".error-text, .banner.is-failed");
       const outcome = await Promise.race([
         receiver.getByText("Files received").waitFor({ timeout: 580_000 }).then(() => "received" as const),
@@ -141,6 +166,12 @@ for (const sizeMiB of SIZES_MIB) {
         // Independent peer lanes the receiver accepted (each is its own RTCPeerConnection).
         const lanes = await receiver.evaluate(() => (window as unknown as { __benchMaxConnected?: number }).__benchMaxConnected ?? -1);
         console.log(`receiver peak connected RTCPeerConnections: ${lanes}`);
+        const sStats = await sender.evaluate(() => (window as unknown as { __fd9SenderPipelineStats?: unknown }).__fd9SenderPipelineStats);
+        const rStats = await receiver.evaluate(() => (window as unknown as { __fd9ReceiverPipelineStats?: unknown }).__fd9ReceiverPipelineStats);
+        const chunk = await sender.evaluate(() => (window as unknown as { __fd9Store: { getState(): { chunkSize: number | null } } }).__fd9Store.getState().chunkSize);
+        console.log(`sender chunkSize: ${chunk}`);
+        console.log(`sender stages: ${JSON.stringify(sStats)}`);
+        console.log(`receiver stages: ${JSON.stringify(rStats)}`);
       }
       if (outcome === "received") {
         await expect(sender.getByText("Files sent")).toBeVisible({ timeout: 20_000 });

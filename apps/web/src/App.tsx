@@ -12,25 +12,22 @@ import { useSmoothScroll } from "./lib/useSmoothScroll.js";
 const loadSend = () => import("./pages/Send.js");
 const loadReceive = () => import("./pages/Receive.js");
 const loadHowItWorks = () => import("./pages/HowItWorks.js");
-const loadCreator = () => import("./pages/Creator.js");
 const SendPage = lazy(() => loadSend().then((m) => ({ default: m.SendPage })));
 const ReceivePage = lazy(() => loadReceive().then((m) => ({ default: m.ReceivePage })));
 const HowItWorksPage = lazy(() => loadHowItWorks().then((m) => ({ default: m.HowItWorksPage })));
-const CreatorPage = lazy(() => loadCreator().then((m) => ({ default: m.CreatorPage })));
 
 function prefetchRoutes() {
-  for (const load of [loadSend, loadReceive, loadHowItWorks, loadCreator]) void load().catch(() => {});
+  for (const load of [loadSend, loadReceive, loadHowItWorks]) void load().catch(() => {});
 }
 
 const VIEW_DEPTH: Record<RoutePath, number> = {
   "/": 0,
   "/how-it-works": 1,
-  "/creator": 1,
   "/send": 1,
   "/receive": 1
 };
 
-const KNOWN_PATHS = new Set<RoutePath>(["/", "/send", "/receive", "/how-it-works", "/creator"]);
+const KNOWN_PATHS = new Set<RoutePath>(["/", "/send", "/receive", "/how-it-works"]);
 
 function resolvePath(pathname: string): RoutePath {
   return KNOWN_PATHS.has(pathname as RoutePath) ? (pathname as RoutePath) : "/";
@@ -124,10 +121,8 @@ export function App() {
               <SendPage onExit={goHome} />
             ) : path === "/receive" ? (
               <ReceivePage initialRoomId={joinRoomId} onExit={goHome} />
-            ) : path === "/how-it-works" ? (
-              <HowItWorksPage />
             ) : (
-              <CreatorPage />
+              <HowItWorksPage />
             )}
             </Suspense>
           </motion.div>

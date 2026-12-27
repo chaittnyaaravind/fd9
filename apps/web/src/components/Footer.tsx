@@ -71,9 +71,6 @@ export function Footer({ onNavigate }: Props) {
           <a className="footer-link" href={`${REPO_URL}#readme`} target="_blank" rel="noreferrer">
             Architecture notes
           </a>
-          <button className="footer-link footer-link-button" onClick={() => onNavigate("/creator")}>
-            Creator
-          </button>
         </div>
         <div className="footer-col">
           <div className="footer-col-title">Connect</div>

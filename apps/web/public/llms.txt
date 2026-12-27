@@ -7,4 +7,3 @@
 - [Send or receive files](https://fd9-web.vercel.app/): pair two browsers and transfer directly between them.
 - [How it works](https://fd9-web.vercel.app/how-it-works): the engineering underneath — signaling, NAT traversal, backpressure, and byte-level integrity verification.
 - [Performance](https://fd9-web.vercel.app/performance): real benchmark data from physical device tests, not a fabricated "maximum speed" claim.
-- [Creator](https://fd9-web.vercel.app/creator): who built Fd9, the stack it's built with, and the real engineering problems that came up along the way.
